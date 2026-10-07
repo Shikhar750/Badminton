@@ -4,8 +4,9 @@ import { getDatabase, ref } from "https://www.gstatic.com/firebasejs/10.12.0/fir
 var app = initializeApp({
   databaseURL: "https://badminton-7ef03-default-rtdb.asia-southeast1.firebasedatabase.app"
 });
-var db = getDatabase(app);
 
+export { ref };
+export var db = getDatabase(app);
 export var matchesRef = ref(db, "matches");
 export var squadRef = ref(db, "squad");
 export var adjustmentsRef = ref(db, "monthlyAdjustments");

@@ -1,5 +1,5 @@
 import { push, remove, update, onValue, set } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
-import { matchesRef, squadRef, adjustmentsRef, monthOverridesRef, weeklyPatternRef } from "./config/firebase.js";
+import { db, ref, matchesRef, squadRef, adjustmentsRef, monthOverridesRef, weeklyPatternRef } from "./config/firebase.js";
 import {
   MONTHS,
   ADMIN_PIN,
@@ -791,9 +791,56 @@ function computeStreaks(n) {
   for(var i=r.length-2;i>=0;i--){if(r[i]===last)streak++;else break;}
   return {type:last,count:streak};
 }
+function getSessionGameResultsForPlayer(s, name) {
+  if (!inMatch(s, name)) return [];
+  var onT1 = inT1(s, name);
+  if (s.scores && s.scores.length) {
+    return s.scores.map(function(sc) {
+      var mine = onT1 ? Number(sc.t1) : Number(sc.t2);
+      var theirs = onT1 ? Number(sc.t2) : Number(sc.t1);
+      return mine > theirs ? "W" : mine < theirs ? "L" : "D";
+    });
+  }
+  var mine = onT1 ? Number(s.t1wins) : Number(s.t2wins);
+  var theirs = onT1 ? Number(s.t2wins) : Number(s.t1wins);
+  var out = [];
+  var i;
+  for (i = 0; i < mine; i++) out.push("W");
+  for (i = 0; i < theirs; i++) out.push("L");
+  if (!out.length) {
+    var sessionResult = getResult(s, name);
+    if (sessionResult) out.push(sessionResult);
+  }
+  return out;
+}
+function getSessionGameResultsForPair(s, pairName) {
+  var pairResult = getPairResult(s, pairName);
+  if (!pairResult) return [];
+  var t1 = [s.t1p1, s.t1p2].filter(function(n){ return n && n !== "undefined" && n !== ""; }).sort().join(" & ");
+  var isT1 = t1 === pairName;
+  if (s.scores && s.scores.length) {
+    return s.scores.map(function(sc) {
+      var mine = isT1 ? Number(sc.t1) : Number(sc.t2);
+      var theirs = isT1 ? Number(sc.t2) : Number(sc.t1);
+      return mine > theirs ? "W" : mine < theirs ? "L" : "D";
+    });
+  }
+  var mine = isT1 ? Number(s.t1wins) : Number(s.t2wins);
+  var theirs = isT1 ? Number(s.t2wins) : Number(s.t1wins);
+  var out = [];
+  var i;
+  for (i = 0; i < mine; i++) out.push("W");
+  for (i = 0; i < theirs; i++) out.push("L");
+  if (!out.length) out.push(pairResult);
+  return out;
+}
 function getRecentFormDotsHTML(name, limit) {
   limit = limit || 5;
-  var results = playerMatches(name).map(function(s) { return getResult(s, name); }).slice(-limit);
+  var results = [];
+  playerMatches(name).forEach(function(s) {
+    getSessionGameResultsForPlayer(s, name).forEach(function(r) { results.push(r); });
+  });
+  results = results.slice(-limit);
   if (!results.length) return "";
   return '<div class="lb-form">' + results.map(function(r) {
     return '<span class="lb-dot '+(r==="W"?"win":r==="L"?"loss":"draw")+'"></span>';
@@ -801,7 +848,11 @@ function getRecentFormDotsHTML(name, limit) {
 }
 function getRecentPairFormDotsHTML(pairName, limit) {
   limit = limit || 5;
-  var results = getPairMatches(pairName).map(function(s) { return getPairResult(s, pairName); }).slice(-limit);
+  var results = [];
+  getPairMatches(pairName).forEach(function(s) {
+    getSessionGameResultsForPair(s, pairName).forEach(function(r) { results.push(r); });
+  });
+  results = results.slice(-limit);
   if (!results.length) return "";
   return '<div class="lb-form">' + results.map(function(r) {
     return '<span class="lb-dot '+(r==="W"?"win":r==="L"?"loss":"draw")+'"></span>';
@@ -3166,9 +3217,8 @@ function appendHistory() {
 
 function buildPlayerFormChartHTML(name) {
   var matches = playerMatches(name);
-  var n = matches.length;
   var periodLabel = getFlairPeriodLabel();
-  if (!n) {
+  if (!matches.length) {
     return '<div class="sec-hdr">Form · '+periodLabel+'</div><div class="form-chart-card form-chart-empty">No matches in this filter yet.</div>';
   }
 
@@ -3176,12 +3226,18 @@ function buildPlayerFormChartHTML(name) {
   var values = [0];
   var net = 0;
   matches.forEach(function(s) {
-    var r = getResult(s, name);
-    results.push(r);
-    if (r === "W") net++;
-    else if (r === "L") net--;
-    values.push(net);
+    var weight = wt(s);
+    getSessionGameResultsForPlayer(s, name).forEach(function(r) {
+      results.push(r);
+      if (r === "W") net += weight;
+      else if (r === "L") net -= weight;
+      values.push(net);
+    });
   });
+  var n = results.length;
+  if (!n) {
+    return '<div class="sec-hdr">Form · '+periodLabel+'</div><div class="form-chart-card form-chart-empty">No matches in this filter yet.</div>';
+  }
 
   var endNet = values[values.length - 1];
   var peak = values.reduce(function(best, val) { return Math.max(best, val); }, 0);
