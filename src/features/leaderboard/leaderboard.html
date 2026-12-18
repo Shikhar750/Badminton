@@ -9,19 +9,34 @@
   </div>
 
   <div class="leaderboard-controls">
-    <div class="sub-tabs">
-      <div class="sub-tab active" id="sub-individual">Individual</div>
-      <div class="sub-tab" id="sub-pairs">Pairs</div>
-    </div>
-
     <div class="leaderboard-filter-wrap">
-      <button class="filter-trigger" id="filter-trigger" type="button"><span class="filter-prefix">Filter •</span> <span class="filter-value">This Month</span></button>
+      <button class="filter-trigger" id="filter-trigger" type="button">
+        <span class="filter-trigger-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="4" y1="6" x2="20" y2="6"/>
+            <circle cx="9" cy="6" r="2"/>
+            <line x1="4" y1="12" x2="20" y2="12"/>
+            <circle cx="15" cy="12" r="2"/>
+            <line x1="4" y1="18" x2="20" y2="18"/>
+            <circle cx="11" cy="18" r="2"/>
+          </svg>
+        </span>
+        <span class="filter-trigger-text"><span class="filter-prefix">Filter •</span> <span class="filter-value" id="filter-trigger-value">Individual • This Month</span></span>
+      </button>
       <div class="filter-dropdown" id="filter-dropdown">
+        <div class="filter-section-label">Game Mode</div>
+        <div class="sub-tabs filter-game-mode" id="filter-game-mode">
+          <div class="sub-tab active" id="sub-individual" data-game-mode="individual">Individual</div>
+          <div class="sub-tab" id="sub-pairs" data-game-mode="pairs">Pairs</div>
+        </div>
+
+        <div class="filter-section-label filter-section-label-time">Time Range</div>
         <button class="filter-option active" data-filter="month" type="button">This Month</button>
         <button class="filter-option" data-filter="alltime" type="button">All Time</button>
         <button class="filter-option" data-filter="4player" type="button">4-Player</button>
         <button class="filter-option" data-filter="customMonth" type="button">Custom Month</button>
         <button class="filter-option" data-filter="customDate" type="button">Custom Date</button>
+        <button class="filter-option" data-filter="customDateRange" type="button">Custom Date Range</button>
         <div class="filter-inputs">
           <div class="filter-picker-group" id="filter-picker-month">
             <label class="filter-input-label" for="custom-month-year">Pick month</label>
@@ -36,6 +51,20 @@
               <select id="custom-date-day" class="filter-picker filter-select"></select>
               <select id="custom-date-month" class="filter-picker filter-select"></select>
               <select id="custom-date-year" class="filter-picker filter-select"></select>
+            </div>
+          </div>
+          <div class="filter-picker-group" id="filter-picker-date-range">
+            <label class="filter-input-label" for="custom-range-start-year">Start date</label>
+            <div class="filter-picker-stack">
+              <select id="custom-range-start-day" class="filter-picker filter-select"></select>
+              <select id="custom-range-start-month" class="filter-picker filter-select"></select>
+              <select id="custom-range-start-year" class="filter-picker filter-select"></select>
+            </div>
+            <label class="filter-input-label filter-input-label-spaced" for="custom-range-end-year">End date</label>
+            <div class="filter-picker-stack">
+              <select id="custom-range-end-day" class="filter-picker filter-select"></select>
+              <select id="custom-range-end-month" class="filter-picker filter-select"></select>
+              <select id="custom-range-end-year" class="filter-picker filter-select"></select>
             </div>
           </div>
         </div>

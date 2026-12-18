@@ -51,8 +51,13 @@ var sessionsLoaded = false;
 var adjustmentsLoaded = false;
 var leaderboardPeriod = "month";
 var leaderboardFilterLabel = "This Month";
+var leaderboardGameMode = "individual";
+/** Set only while filter dropdown is open; discarded on close without Apply */
+var filterModalDraft = null;
 var customMonthValue = "";
 var customDateValue = "";
+var customDateRangeStart = "";
+var customDateRangeEnd = "";
 var monthlyAdjustments = {};
 var monthOverrides = {};
 var weeklyPattern = [];
@@ -263,19 +268,68 @@ function formatFilterLabel(label) {
       return monthDate.toLocaleDateString("en-GB", { month: "short", year: "numeric" });
     }
   }
+  if (label.indexOf("Custom Date Range • ") === 0) {
+    var rangeValue = label.replace("Custom Date Range • ", "");
+    var rangeParts = rangeValue.split("|");
+    if (rangeParts.length === 2) {
+      var startFmt = formatFilterDateToken(rangeParts[0]);
+      var endFmt = formatFilterDateToken(rangeParts[1]);
+      if (startFmt && endFmt) return startFmt + " – " + endFmt;
+    }
+  }
   return label;
+}
+function formatFilterDateToken(yyyyMmDd) {
+  if (!yyyyMmDd) return "";
+  var parts = yyyyMmDd.split("-");
+  if (parts.length !== 3) return yyyyMmDd;
+  var d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+  if (isNaN(d.getTime())) return yyyyMmDd;
+  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+}
+function getLeaderboardGameModeLabel(mode) {
+  return mode === "pairs" ? "Pairs" : "Individual";
+}
+function syncLeaderboardGameModeTabs(mode) {
+  var ind = document.getElementById("sub-individual");
+  var pairs = document.getElementById("sub-pairs");
+  if (!ind || !pairs) return;
+  ind.classList.toggle("active", mode === "individual");
+  pairs.classList.toggle("active", mode === "pairs");
+}
+function applyLeaderboardGameMode(mode) {
+  leaderboardGameMode = mode === "pairs" ? "pairs" : "individual";
+  var lbInd = document.getElementById("lb-individual");
+  var lbPairs = document.getElementById("lb-pairs");
+  if (lbInd) lbInd.style.display = leaderboardGameMode === "individual" ? "block" : "none";
+  if (lbPairs) lbPairs.style.display = leaderboardGameMode === "pairs" ? "block" : "none";
+}
+function updateFilterTriggerText() {
+  var valueEl = document.getElementById("filter-trigger-value");
+  if (!valueEl) return;
+  valueEl.textContent = getLeaderboardGameModeLabel(leaderboardGameMode) + " • " + formatFilterLabel(leaderboardFilterLabel);
+}
+function syncFilterTimeRangeUIFromPeriod(period) {
+  document.querySelectorAll(".filter-option").forEach(function(btn) {
+    btn.classList.toggle("active", btn.getAttribute("data-filter") === period);
+  });
+  updateFilterPickerVisibility();
+}
+function startFilterModalSession() {
+  filterModalDraft = { gameMode: leaderboardGameMode, period: leaderboardPeriod };
+  syncLeaderboardGameModeTabs(filterModalDraft.gameMode);
+  syncFilterTimeRangeUIFromPeriod(filterModalDraft.period);
+}
+function cancelFilterModalSession() {
+  filterModalDraft = null;
+  syncLeaderboardGameModeTabs(leaderboardGameMode);
+  syncFilterTimeRangeUIFromPeriod(leaderboardPeriod);
 }
 function setLeaderboardPeriod(period, label) {
   leaderboardPeriod = period;
-  leaderboardFilterLabel = label || (period === "month" ? "This Month" : period === "alltime" ? "All Time" : period === "4player" ? "4-Player" : period === "customMonth" ? "Custom Month" : "Custom Date");
-  var trigger = document.getElementById("filter-trigger");
-  trigger.innerHTML = '<span class="filter-prefix">Filter •</span> <span class="filter-value">' + formatFilterLabel(leaderboardFilterLabel) + '</span>';
-  document.querySelectorAll(".filter-option").forEach(function(btn){ btn.classList.toggle("active", btn.getAttribute("data-filter") === period); });
+  leaderboardFilterLabel = label || (period === "month" ? "This Month" : period === "alltime" ? "All Time" : period === "4player" ? "4-Player" : period === "customMonth" ? "Custom Month" : period === "customDateRange" ? "Custom Date Range" : "Custom Date");
+  updateFilterTriggerText();
   renderLeaderboard();
-}
-function toggleFilterDropdown() {
-  var dropdown = document.getElementById("filter-dropdown");
-  dropdown.classList.toggle("open");
 }
 function populateFilterPickers() {
   var monthYear = document.getElementById("custom-month-year");
@@ -309,25 +363,40 @@ function populateFilterPickers() {
   fillSelect(dateDay, days, customDateValue ? customDateValue.split("-")[2] : String(currentDay).padStart(2, "0"));
   fillSelect(dateMonth, monthValues, customDateValue ? customDateValue.split("-")[1] : String(currentMonth).padStart(2, "0"));
   fillSelect(dateYear, monthYears, customDateValue ? customDateValue.split("-")[0] : String(currentYear));
+
+  var rangeStartDefault = customDateRangeStart || (String(currentYear) + "-" + String(currentMonth).padStart(2, "0") + "-01");
+  var rangeEndDefault = customDateRangeEnd || getTodayString();
+  function fillDateTriple(dayId, monthId, yearId, value) {
+    var p = value ? value.split("-") : [];
+    fillSelect(document.getElementById(dayId), days, p[2] || String(currentDay).padStart(2, "0"));
+    fillSelect(document.getElementById(monthId), monthValues, p[1] || String(currentMonth).padStart(2, "0"));
+    fillSelect(document.getElementById(yearId), monthYears, p[0] || String(currentYear));
+  }
+  fillDateTriple("custom-range-start-day", "custom-range-start-month", "custom-range-start-year", rangeStartDefault);
+  fillDateTriple("custom-range-end-day", "custom-range-end-month", "custom-range-end-year", rangeEndDefault);
 }
 function updateFilterPickerVisibility() {
   var activeMode = document.querySelector(".filter-option.active");
   var mode = activeMode ? activeMode.getAttribute("data-filter") : "month";
   var dropdown = document.getElementById("filter-dropdown");
   var inputs = dropdown.querySelector(".filter-inputs");
-  dropdown.classList.toggle("has-custom", mode === "customMonth" || mode === "customDate");
+  var hasCustom = mode === "customMonth" || mode === "customDate" || mode === "customDateRange";
+  dropdown.classList.toggle("has-custom", hasCustom);
   document.getElementById("filter-picker-month").classList.toggle("active", mode === "customMonth");
   document.getElementById("filter-picker-date").classList.toggle("active", mode === "customDate");
-  inputs.classList.toggle("open", mode === "customMonth" || mode === "customDate");
+  document.getElementById("filter-picker-date-range").classList.toggle("active", mode === "customDateRange");
+  inputs.classList.toggle("open", hasCustom);
 }
 function resetFilterUI() {
   var dropdown = document.getElementById("filter-dropdown");
+  if (dropdown.classList.contains("open")) cancelFilterModalSession();
   var inputs = dropdown.querySelector(".filter-inputs");
   dropdown.classList.remove("open");
   dropdown.classList.remove("has-custom");
   inputs.classList.remove("open");
   document.getElementById("filter-picker-month").classList.remove("active");
   document.getElementById("filter-picker-date").classList.remove("active");
+  document.getElementById("filter-picker-date-range").classList.remove("active");
 }
 function getSelectedCustomMonthValue() {
   var year = document.getElementById("custom-month-year").value;
@@ -340,10 +409,28 @@ function getSelectedCustomDateValue() {
   var day = document.getElementById("custom-date-day").value;
   return year + "-" + month + "-" + day;
 }
+function getSelectedCustomDateRangeValues() {
+  var startYear = document.getElementById("custom-range-start-year").value;
+  var startMonth = document.getElementById("custom-range-start-month").value;
+  var startDay = document.getElementById("custom-range-start-day").value;
+  var endYear = document.getElementById("custom-range-end-year").value;
+  var endMonth = document.getElementById("custom-range-end-month").value;
+  var endDay = document.getElementById("custom-range-end-day").value;
+  var start = startYear + "-" + startMonth + "-" + startDay;
+  var end = endYear + "-" + endMonth + "-" + endDay;
+  if (start > end) {
+    var swap = start;
+    start = end;
+    end = swap;
+  }
+  return { start: start, end: end };
+}
 function applyLeaderboardFilter() {
+  var gameMode = filterModalDraft ? filterModalDraft.gameMode : leaderboardGameMode;
   var selected = document.querySelector(".filter-option.active");
   if (!selected) return;
   var mode = selected.getAttribute("data-filter");
+  applyLeaderboardGameMode(gameMode);
   if (mode === "customMonth") {
     customMonthValue = getSelectedCustomMonthValue();
     if (!customMonthValue) {
@@ -358,40 +445,62 @@ function applyLeaderboardFilter() {
       return;
     }
     setLeaderboardPeriod("customDate", "Custom Date • " + customDateValue);
+  } else if (mode === "customDateRange") {
+    var range = getSelectedCustomDateRangeValues();
+    if (!range.start || !range.end) {
+      alert("Please choose a start and end date.");
+      return;
+    }
+    customDateRangeStart = range.start;
+    customDateRangeEnd = range.end;
+    setLeaderboardPeriod("customDateRange", "Custom Date Range • " + customDateRangeStart + "|" + customDateRangeEnd);
   } else {
     setLeaderboardPeriod(mode, selected.textContent.trim());
   }
+  filterModalDraft = null;
   document.getElementById("filter-dropdown").classList.remove("open");
 }
 populateFilterPickers();
 updateFilterPickerVisibility();
+applyLeaderboardGameMode(leaderboardGameMode);
+updateFilterTriggerText();
 document.getElementById("filter-trigger").addEventListener("click", function(e){
   e.stopPropagation();
   var dropdown = document.getElementById("filter-dropdown");
   var isOpen = dropdown.classList.contains("open");
   if (isOpen) {
+    cancelFilterModalSession();
     dropdown.classList.remove("open");
   } else {
     populateFilterPickers();
+    startFilterModalSession();
     dropdown.classList.add("open");
-    updateFilterPickerVisibility();
   }
 });
 document.querySelectorAll(".filter-option").forEach(function(btn){
   btn.addEventListener("click", function(e){
     e.stopPropagation();
+    if (!filterModalDraft) return;
     document.querySelectorAll(".filter-option").forEach(function(opt){ opt.classList.remove("active"); });
     this.classList.add("active");
+    filterModalDraft.period = this.getAttribute("data-filter");
     updateFilterPickerVisibility();
-    if (this.getAttribute("data-filter") !== "customMonth" && this.getAttribute("data-filter") !== "customDate") {
-      applyLeaderboardFilter();
-    }
   });
 });
 document.getElementById("filter-apply").addEventListener("click", function(e){ e.stopPropagation(); applyLeaderboardFilter(); });
 document.addEventListener("click", function(e){ if (!e.target.closest(".leaderboard-filter-wrap")) resetFilterUI(); });
-document.getElementById("sub-individual").addEventListener("click", function(){ this.classList.add("active"); document.getElementById("sub-pairs").classList.remove("active"); document.getElementById("lb-individual").style.display="block"; document.getElementById("lb-pairs").style.display="none"; });
-document.getElementById("sub-pairs").addEventListener("click", function(){ this.classList.add("active"); document.getElementById("sub-individual").classList.remove("active"); document.getElementById("lb-pairs").style.display="block"; document.getElementById("lb-individual").style.display="none"; });
+document.getElementById("sub-individual").addEventListener("click", function(e){
+  e.stopPropagation();
+  if (!filterModalDraft) return;
+  filterModalDraft.gameMode = "individual";
+  syncLeaderboardGameModeTabs("individual");
+});
+document.getElementById("sub-pairs").addEventListener("click", function(e){
+  e.stopPropagation();
+  if (!filterModalDraft) return;
+  filterModalDraft.gameMode = "pairs";
+  syncLeaderboardGameModeTabs("pairs");
+});
 document.getElementById("save-btn").addEventListener("click", handleSave);
 document.getElementById("cancel-btn").addEventListener("click", function(){ resetForm(); showTab("history"); });
 document.getElementById("add-player-btn").addEventListener("click", addNewPlayer);
@@ -1728,6 +1837,17 @@ function getSessionsForPeriod() {
   if (leaderboardPeriod === "4player") return get4PlayerDaySessions();
   if (leaderboardPeriod === "customMonth") return getSessionsForMonth(customMonthValue || getCurrentMonthKey());
   if (leaderboardPeriod === "customDate") return sessions.filter(function(s){ return s.date === customDateValue; });
+  if (leaderboardPeriod === "customDateRange") {
+    var rangeStart = customDateRangeStart;
+    var rangeEnd = customDateRangeEnd;
+    if (!rangeStart || !rangeEnd) return [];
+    if (rangeStart > rangeEnd) {
+      var tmp = rangeStart;
+      rangeStart = rangeEnd;
+      rangeEnd = tmp;
+    }
+    return sessions.filter(function(s){ return s.date && s.date >= rangeStart && s.date <= rangeEnd; });
+  }
   return getSessionsForMonth(getCurrentMonthKey());
 }
 function get4PlayerDaySessions() {
