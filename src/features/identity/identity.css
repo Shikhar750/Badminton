@@ -1,6 +1,12 @@
 /* src/features/identity/identity.css */
-.identity-bar{position:absolute;top:0;right:0;z-index:30}
-.identity-avatar{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--surface);border:1px solid var(--border-soft);color:var(--text-dim);font:700 14px 'Space Grotesk',sans-serif;cursor:pointer;padding:0}
+.identity-bar{position:relative;z-index:30}
+.identity-avatar{
+  width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(145deg, rgba(139,147,248,0.22), rgba(107,164,232,0.14));
+  border:1px solid rgba(255,255,255,0.12);
+  color:var(--text-dim);font:700 14px 'Space Grotesk',sans-serif;cursor:pointer;padding:0;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,0.04);
+}
 .identity-avatar.pinned{background:var(--accent-dim);border-color:rgba(139,147,248,0.45);color:var(--accent)}
 .identity-picker{display:none;position:absolute;top:calc(100% + 8px);right:0;width:230px;z-index:40;text-align:left;background:var(--surface-raised);border:1px solid var(--border-soft);border-radius:var(--radius-sm);padding:12px;box-shadow:0 12px 28px rgba(0,0,0,0.38)}
 .identity-picker.open{display:block}
