@@ -7,20 +7,47 @@
 
 /* History — large horizontal match card (collapsed summary) */
 #tab-history .session-card{
+  position:relative;
   background:var(--surface);
   border:1px solid var(--border-soft);
   border-radius:var(--radius-sm);
   margin-bottom:14px;
-  overflow:hidden;
+  overflow:visible;
   box-shadow:none;
+}
+#tab-history .hist-lock-badge{
+  position:absolute;
+  top:-5px;
+  right:-5px;
+  z-index:2;
+  width:18px;
+  height:18px;
+  border-radius:999px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:var(--surface);
+  border:1px solid rgba(139,147,248,0.4);
+  color:var(--accent);
+  box-shadow:0 1px 3px rgba(0,0,0,0.25);
+  pointer-events:none;
+}
+#tab-history .hist-lock-badge svg{
+  width:10px;
+  height:10px;
+  display:block;
 }
 #tab-history .session-card.loss{border-left:4px solid var(--loss)}
 #tab-history .session-card.draw{border-left:4px solid var(--text-dim)}
 #tab-history .session-card:not(.loss):not(.draw){border-left:4px solid var(--accent)}
+#tab-history .session-card.session-card--mine{
+  box-shadow:inset 0 0 0 1px rgba(139,147,248,0.55),0 1px 3px rgba(0,0,0,0.35);
+  background:linear-gradient(120deg,rgba(139,147,248,0.1),var(--surface));
+}
 
 #tab-history .match-card{
   display:grid;
-  grid-template-columns:auto 1px minmax(0,1fr) 1px auto auto;
+  grid-template-columns:auto 1px minmax(0,1fr) 1px auto;
   align-items:center;
   column-gap:6px;
   min-height:68px;
@@ -37,16 +64,22 @@
 }
 #tab-history .match-result-icon{
   flex-shrink:0;
-  width:34px;
-  height:34px;
-  border-radius:10px;
+  width:28px;
+  height:28px;
+  border-radius:8px;
   display:flex;align-items:center;justify-content:center;
 }
-#tab-history .match-result-icon svg{width:17px;height:17px;display:block}
+#tab-history .match-result-icon svg{width:14px;height:14px;display:block}
 #tab-history .match-result--win .match-result-icon{background:var(--accent-dim);color:var(--accent)}
 #tab-history .match-result--loss .match-result-icon{background:var(--loss-dim);color:var(--loss)}
 #tab-history .match-result--draw .match-result-icon{background:rgba(118,123,135,0.12);color:var(--text-dim)}
-#tab-history .match-result-labels{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+#tab-history .match-result-labels{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-end;
+  justify-content:center;
+  gap:3px;
+}
 #tab-history .hist-badge{
   font-family:'Space Mono',monospace;
   font-size:8px;
@@ -62,10 +95,10 @@
 #tab-history .hist-badge--draw{background:rgba(118,123,135,0.15);color:var(--text-dim)}
 #tab-history .hist-pt{
   font-family:'Space Mono',monospace;
-  font-size:9px;
+  font-size:7px;
   font-weight:600;
-  padding:2px 5px;
-  border-radius:5px;
+  padding:1px 4px;
+  border-radius:4px;
   background:var(--surface-raised);
   color:var(--text-dim);
   white-space:nowrap;
@@ -74,7 +107,7 @@
   width:1px;
   align-self:stretch;
   background:var(--border-soft);
-  min-height:34px;
+  min-height:28px;
 }
 #tab-history .matchup{
   display:grid;
@@ -102,25 +135,6 @@
   line-height:1.2;
   text-align:center;
   color:var(--text);
-  padding:2px 6px;
-  border-radius:6px;
-}
-#tab-history .team.team--mine{
-  padding:2px 0;
-  border-radius:8px;
-  background:rgba(139,147,248,0.06);
-}
-#tab-history .player-name.is-you{
-  color:var(--accent);
-  background:var(--accent-dim);
-}
-#tab-history .player-name.is-related{
-  color:var(--text);
-  background:rgba(139,147,248,0.08);
-}
-#tab-history .team-side--mine .team-side-name{
-  color:var(--accent);
-  font-weight:600;
 }
 #tab-history .match-vs{
   justify-self:center;
@@ -136,12 +150,15 @@
   letter-spacing:-0.02em;
   display:flex;align-items:center;justify-content:center;
 }
-#tab-history .match-score-wrap{
+#tab-history .match-trail{
   display:flex;
+  flex-direction:row;
   align-items:center;
-  justify-content:center;
-  padding:0 3px;
-  min-width:30px;
+  justify-content:flex-end;
+  gap:4px;
+  flex-shrink:0;
+  align-self:center;
+  padding-left:2px;
 }
 #tab-history .hist-score{
   font-family:'Space Mono',monospace;
@@ -154,17 +171,6 @@
 #tab-history .hist-score--win{color:var(--accent)}
 #tab-history .hist-score--loss{color:var(--loss)}
 #tab-history .hist-score--draw{color:var(--text-dim)}
-#tab-history .match-actions{
-  display:flex;
-  flex-direction:row;
-  align-items:center;
-  justify-content:center;
-  gap:4px;
-  flex-shrink:0;
-  padding-left:0;
-}
-#tab-history .hist-lock{display:flex;color:var(--text-dim)}
-#tab-history .hist-lock svg{width:12px;height:12px;display:block}
 #tab-history .match-card .expand-arrow{
   color:var(--text-dim);
   font-size:10px;
@@ -178,6 +184,10 @@
 #tab-history .badge.draw{background:rgba(118,123,135,0.15);color:var(--text-dim)}
 #tab-history .gt-badge{font-size:9.5px;color:var(--text-dim);background:var(--surface-raised);border-radius:4px;padding:2px 5px;font-family:'Space Mono',monospace;flex-shrink:0}
 #tab-history .has-scores{font-size:11px;flex-shrink:0}
+#tab-history .card-summary.match-card{
+  border-radius:var(--radius-sm) var(--radius-sm) 0 0;
+  overflow:hidden;
+}
 .card-body{display:none;padding:0 15px 16px}
 .card-body.open{display:block}
 .teams-flat{display:flex;align-items:center;gap:14px;padding-top:12px;margin-bottom:8px}
