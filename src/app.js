@@ -73,6 +73,23 @@ function persistPinnedPlayer(name) {
     else localStorage.removeItem(PINNED_PLAYER_KEY);
   } catch (e) {}
 }
+function pairIncludesPlayer(pairName, playerName) {
+  if (!pairName || !playerName) return false;
+  return pairName.split(" & ").indexOf(playerName) > -1;
+}
+function historyMatchPlayerNameHTML(name, sidePlayers) {
+  var cls = "player-name";
+  if (pinnedPlayer) {
+    if (name === pinnedPlayer) cls += " is-you";
+    else if (sidePlayers.indexOf(pinnedPlayer) > -1) cls += " is-related";
+  }
+  return '<span class="' + cls + '">' + name + "</span>";
+}
+function historyMatchTeamHTML(players) {
+  var teamCls = "team";
+  if (pinnedPlayer && players.indexOf(pinnedPlayer) > -1) teamCls += " team--mine";
+  return '<div class="' + teamCls + '">' + players.map(function(n) { return historyMatchPlayerNameHTML(n, players); }).join("") + "</div>";
+}
 function populateIdentityPicker() {
   var select = document.getElementById("identity-select");
   if (!select) return;
@@ -507,6 +524,12 @@ document.getElementById("add-player-btn").addEventListener("click", addNewPlayer
 document.getElementById("new-player-input").addEventListener("keydown", function(e){ if(e.key==="Enter") addNewPlayer(); });
 document.getElementById("btn-21").addEventListener("click", function(){ gameType="21"; this.classList.add("active"); document.getElementById("btn-11").classList.remove("active"); });
 document.getElementById("btn-11").addEventListener("click", function(){ gameType="11"; this.classList.add("active"); document.getElementById("btn-21").classList.remove("active"); });
+["t1wins", "t2wins"].forEach(function(id) {
+  document.getElementById(id).addEventListener("input", function() {
+    var digits = this.value.replace(/\D/g, "");
+    if (this.value !== digits) this.value = digits;
+  });
+});
 document.getElementById("back-from-player").addEventListener("click", function(){ showTab("leaderboard"); });
 document.getElementById("back-from-h2h").addEventListener("click", function(){ showPlayerStats(currentPlayer); });
 document.getElementById("back-from-pair").addEventListener("click", function(){ showTab("leaderboard"); });
@@ -3087,7 +3110,7 @@ function renderLeaderboard() {
     return(clickable?'<div class="tap-hint">Tap '+(kind==="pair"?"a pair":"a player")+' to see stats</div>':"")+
       data.map(function(p){
         var tot=p.won+p.lost,rate=tot?Math.round(p.won/tot*100):0,low=rate<50;
-        var isMe = kind === "player" && pinnedPlayer === p.name;
+        var isMe = !!pinnedPlayer && (kind === "player" ? pinnedPlayer === p.name : pairIncludesPlayer(p.name, pinnedPlayer));
         var meHTML = isMe ? '<span class="you-label">YOU</span>' : "";
         var sHTML="";
         if(clickable&&kind==="player"){var st=computeStreaks(p.name);if(st&&st.count>=2){if(st.type==="W")sHTML='<span class="tag hot">🔥 won last '+st.count+'</span>';else if(st.type==="L")sHTML='<span class="tag cold">❄️ lost last '+st.count+'</span>';}}
@@ -3155,15 +3178,56 @@ function renderLeaderboard() {
   document.querySelectorAll("[data-pair]").forEach(function(row){row.addEventListener("click",function(){showPairStats(this.getAttribute("data-pair"));});});
 }
 
+function historySummaryIconSVG(tone) {
+  if (tone === "loss") {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>';
+  }
+  if (tone === "draw") {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg>';
+  }
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>';
+}
+function historyCardSummaryHTML(s, rc, outcomeLabel, gameType, t1w, t2w, locked) {
+  var tone = rc === "draw" ? "draw" : rc === "loss" ? "loss" : "win";
+  var pt = gameType === "11" ? "11pt" : "21pt";
+  var t1 = [s.t1p1, s.t1p2].filter(function(n) { return n && n !== "undefined"; });
+  var t2 = [s.t2p1, s.t2p2].filter(function(n) { return n && n !== "undefined"; });
+  var lockSVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  return '<div class="card-summary match-card">' +
+    '<div class="match-result match-result--' + tone + '">' +
+      '<div class="match-result-icon" aria-hidden="true">' + historySummaryIconSVG(tone) + "</div>" +
+      '<div class="match-result-labels">' +
+        '<span class="hist-badge hist-badge--' + tone + '">' + outcomeLabel + "</span>" +
+        '<span class="hist-pt">' + pt + "</span>" +
+      "</div></div>" +
+    '<div class="hist-vdiv" aria-hidden="true"></div>' +
+    '<div class="matchup">' +
+      historyMatchTeamHTML(t1) +
+      '<span class="match-vs" aria-hidden="true">VS</span>' +
+      historyMatchTeamHTML(t2) +
+    "</div>" +
+    '<div class="hist-vdiv" aria-hidden="true"></div>' +
+    '<div class="match-score-wrap">' +
+      '<span class="hist-score hist-score--' + tone + '">' + t1w + "\u2013" + t2w + "</span>" +
+    "</div>" +
+    '<div class="match-actions">' +
+      (locked ? '<span class="hist-lock" aria-hidden="true">' + lockSVG + "</span>" : "") +
+      '<span class="expand-arrow" aria-hidden="true">›</span>' +
+    "</div></div>";
+}
 function sessionCardHTML(s) {
   var locked = isLocked(s);
   var t1w=Number(s.t1wins),t2w=Number(s.t2wins),t1IsWin=t1w>t2w,isDraw=t1w===t2w;
   var hasPinnedPov = !!pinnedPlayer && inMatch(s,pinnedPlayer);
   var povResult = hasPinnedPov ? getResult(s,pinnedPlayer) : (isDraw?"D":t1IsWin?"W":"L");
   var rc=povResult==="D"?"draw":povResult==="W"?"":"loss";
-  var rl=povResult==="D"?"Draw":povResult==="W"?(hasPinnedPov?"Your Win":"Won"):(hasPinnedPov?"Your Loss":"Lost");
-  var t1n=[s.t1p1,s.t1p2].filter(function(n){return n&&n!=="undefined";}).join(" & ");
-  var t2n=[s.t2p1,s.t2p2].filter(function(n){return n&&n!=="undefined";}).join(" & ");
+  var outcomeLabel=povResult==="D"?"DRAW":povResult==="W"?(hasPinnedPov?"YOUR WIN":"WIN"):(hasPinnedPov?"YOUR LOSS":"LOSS");
+  var t1arr=[s.t1p1,s.t1p2].filter(function(n){return n&&n!=="undefined";});
+  var t2arr=[s.t2p1,s.t2p2].filter(function(n){return n&&n!=="undefined";});
+  var t1n=t1arr.join(" & ");
+  var t2n=t2arr.join(" & ");
+  var t1Mine=!!pinnedPlayer&&t1arr.indexOf(pinnedPlayer)>-1;
+  var t2Mine=!!pinnedPlayer&&t2arr.indexOf(pinnedPlayer)>-1;
   var hasScores=s.scores&&s.scores.length>0;
   var dots="";for(var i=0;i<t1w;i++)dots+='<span class="dot">W</span>';for(var i=0;i<t2w;i++)dots+='<span class="dot l">L</span>';
 
@@ -3184,15 +3248,7 @@ function sessionCardHTML(s) {
   }
 
   return '<div class="session-card '+rc+'" data-key="'+s.firebaseKey+'">'+
-    '<div class="card-summary">'+
-      '<span class="badge '+rc+'">'+rl+'</span>'+
-      gtBadge(s)+
-      '<span class="summary-teams">'+t1n+' vs '+t2n+'</span>'+
-      '<span class="summary-score'+(povResult==="W"?"":" loss")+'">'+t1w+'—'+t2w+'</span>'+
-      (hasScores?'<span class="has-scores">📊</span>':'')+
-      (locked?'<span style="font-size:11px">🔒</span>':'')+
-      '<span class="expand-arrow">›</span>'+
-    '</div>'+
+    historyCardSummaryHTML(s, rc, outcomeLabel, s.gameType || "21", t1w, t2w, locked)+
     '<div class="card-body">'+
       '<div class="card-actions">'+
         (locked ? '<span style="font-size:12px;color:var(--text-dim);font-family:monospace">🔒 Locked</span>' : '')+
@@ -3200,9 +3256,9 @@ function sessionCardHTML(s) {
         '<button class="del-btn" data-key="'+s.firebaseKey+'" data-locked="'+locked+'">✕ Delete</button>'+
       '</div>'+
       '<div class="teams-flat">'+
-        '<div class="team-side"><div class="team-side-name">'+t1n+'</div><div class="team-side-score'+(t1IsWin?"":isDraw?"":" loss")+'">'+t1w+'</div></div>'+
+        '<div class="team-side'+(t1Mine?" team-side--mine":"")+'"><div class="team-side-name">'+t1n+'</div><div class="team-side-score'+(t1IsWin?"":isDraw?"":" loss")+'">'+t1w+'</div></div>'+
         '<div class="vs-divider">vs</div>'+
-        '<div class="team-side"><div class="team-side-name">'+t2n+'</div><div class="team-side-score'+(t1IsWin?" loss":isDraw?"":"")+'">'+t2w+'</div></div>'+
+        '<div class="team-side'+(t2Mine?" team-side--mine":"")+'"><div class="team-side-name">'+t2n+'</div><div class="team-side-score'+(t1IsWin?" loss":isDraw?"":"")+'">'+t2w+'</div></div>'+
       '</div>'+
       '<div class="match-meta">'+(t1w+t2w)+' matches • '+fmtDate(s.date)+'</div>'+
       '<div class="dots">'+dots+'</div>'+

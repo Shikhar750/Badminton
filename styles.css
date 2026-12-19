@@ -5,7 +5,7 @@
 @import url("./src/shell/forms.css");
 @import url("./src/features/identity/identity.css");
 @import url("./src/features/leaderboard/leaderboard.css");
-@import url("./src/features/history/history.css");
+@import url("./src/features/history/history.css?v=129");
 @import url("./src/features/add/add.css");
 @import url("./src/features/lineup/lineup.css");
 @import url("./src/ui/tagTips.css");

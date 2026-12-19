@@ -41,7 +41,7 @@
 }
 .nav-tab:last-child{border-right:none}
 .nav-tab.active{
-  background:rgba(139,147,248,0.14);
+  background:linear-gradient(180deg, rgba(139,147,248,0.22) 0%, rgba(139,147,248,0) 70%);
   color:var(--accent);
 }
 .nav-tab-icon{

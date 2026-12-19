@@ -39,8 +39,8 @@
     </div>
   </div>
   <div class="frow">
-    <div class="fg"><label>Your Team Won</label><input type="number" id="t1wins" placeholder="Enter" min="0"/></div>
-    <div class="fg"><label>They Won</label><input type="number" id="t2wins" placeholder="Enter" min="0"/></div>
+    <div class="fg"><label>Your Team Won</label><input type="text" id="t1wins" placeholder="Enter" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="done" aria-label="Your team games won"/></div>
+    <div class="fg"><label>They Won</label><input type="text" id="t2wins" placeholder="Enter" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="done" aria-label="Opponent games won"/></div>
   </div>
   <div class="err" id="form-err"></div>
   <div class="suc" id="form-suc"></div>
