@@ -33,6 +33,7 @@ import {
   buildLineupMatchupCardHTML as buildLineupMatchupCardHTMLFromSessions
 } from "./features/lineup/percent.js";
 import { bindTagTips } from "./ui/tagTips.js";
+import { buildPlayerInsightsSectionHTML } from "./features/player/insights.js";
 
 var matchDayMigrationRunning = false;
 var sessions = [];
@@ -337,6 +338,12 @@ function setLeaderboardPeriod(period, label) {
   leaderboardFilterLabel = label || (period === "month" ? "This Month" : period === "alltime" ? "All Time" : period === "4player" ? "4-Player" : period === "customMonth" ? "Custom Month" : period === "customDateRange" ? "Custom Date Range" : "Custom Date");
   updateFilterTriggerText();
   renderLeaderboard();
+  if (currentPlayer) {
+    var playerTab = document.getElementById("tab-player");
+    if (playerTab && playerTab.classList.contains("active") && playerTab.style.display !== "none") {
+      showPlayerStats(currentPlayer);
+    }
+  }
 }
 function populateFilterPickers() {
   var monthYear = document.getElementById("custom-month-year");
@@ -616,7 +623,17 @@ onValue(weeklyPatternRef, function(snap) {
   populateMatchDayBanner();
 });
 
-function renderAll() { renderLeaderboard(); historyPage=0; renderHistory(); }
+function renderAll() {
+  renderLeaderboard();
+  historyPage = 0;
+  renderHistory();
+  if (currentPlayer) {
+    var playerTab = document.getElementById("tab-player");
+    if (playerTab && playerTab.classList.contains("active") && playerTab.style.display !== "none") {
+      showPlayerStats(currentPlayer);
+    }
+  }
+}
 function playerMatches(n) { return getSessionsForPeriod().filter(function(s){ return inMatch(s,n); }).sort(function(a,b){ return a.id-b.id; }); }
 
 function getDateNDaysAgoString(n) {
@@ -1072,92 +1089,6 @@ function getOpponentsFor(s, n) {
   if (inT1(s,n)) return [s.t2p1,s.t2p2].filter(function(x){return x&&x!=="undefined";});
   if ([s.t2p1,s.t2p2].indexOf(n)>-1) return [s.t1p1,s.t1p2].filter(function(x){return x&&x!=="undefined";});
   return [];
-}
-function computePartnerStreakInsight(n) {
-  var monthMatches = getSessionsForPeriod().filter(function(s){ return inMatch(s,n); }).sort(function(a,b){ return a.id-b.id; });
-  var withPartner = monthMatches.filter(function(s){ return getPartnerFor(s,n); });
-  if (!withPartner.length) return null;
-  var lastPartner = getPartnerFor(withPartner[withPartner.length-1], n);
-  var streak = 0, lastResult = null;
-  for (var i = monthMatches.length-1; i >= 0; i--) {
-    var s = monthMatches[i];
-    var partner = getPartnerFor(s, n);
-    if (partner !== lastPartner) break;
-    var result = getResult(s, n);
-    if (result === "D") break;
-    if (lastResult === null) { lastResult = result; streak = 1; }
-    else if (result === lastResult) { streak++; }
-    else break;
-  }
-  if (streak >= 3) return { partner: lastPartner, type: lastResult, count: streak };
-  return null;
-}
-function computeOpponentStreakInsight(n) {
-  var monthMatches = getSessionsForPeriod().filter(function(s){ return inMatch(s,n); }).sort(function(a,b){ return a.id-b.id; });
-  var best = null;
-  var opponentsSeen = {};
-  monthMatches.forEach(function(s){ getOpponentsFor(s,n).forEach(function(o){ opponentsSeen[o]=true; }); });
-  Object.keys(opponentsSeen).forEach(function(opp) {
-    var matchesVsOpp = monthMatches.filter(function(s){ return getOpponentsFor(s,n).indexOf(opp) > -1; });
-    if (matchesVsOpp.length < 3) return;
-    var streak = 0, lastResult = null;
-    for (var i = matchesVsOpp.length-1; i >= 0; i--) {
-      var result = getResult(matchesVsOpp[i], n);
-      if (result === "D") break;
-      if (lastResult === null) { lastResult = result; streak = 1; }
-      else if (result === lastResult) { streak++; }
-      else break;
-    }
-    if (streak >= 3 && (!best || streak > best.count)) best = { opponent: opp, type: lastResult, count: streak };
-  });
-  return best;
-}
-function computePartnerWinRateInsight(n) {
-  var monthMatches = getSessionsForPeriod().filter(function(s){ return inMatch(s,n); });
-  if (!monthMatches.length) return null;
-  var overallWon=0, overallLost=0;
-  var byPartner = {};
-  monthMatches.forEach(function(s) {
-    var result = getResult(s,n);
-    if (result === "D") return;
-    if (result === "W") overallWon++; else overallLost++;
-    var partner = getPartnerFor(s,n);
-    if (!partner) return;
-    if (!byPartner[partner]) byPartner[partner] = {won:0,lost:0};
-    if (result === "W") byPartner[partner].won++; else byPartner[partner].lost++;
-  });
-  var overallTotal = overallWon+overallLost;
-  if (overallTotal === 0) return null;
-  var overallRate = (overallWon/overallTotal)*100;
-
-  var biggest = null;
-  Object.keys(byPartner).forEach(function(partner) {
-    var pd = byPartner[partner];
-    var tot = pd.won+pd.lost;
-    if (tot < 3) return;
-    var rate = (pd.won/tot)*100;
-    var diff = rate - overallRate;
-    if (Math.abs(diff) < 10) return;
-    if (!biggest || Math.abs(diff) > Math.abs(biggest.diff)) {
-      biggest = { partner: partner, partnerRate: rate, overallRate: overallRate, diff: diff, matches: tot };
-    }
-  });
-  return biggest;
-}
-function computeGameTypeInsight(n) {
-  var monthMatches = getSessionsForPeriod().filter(function(s){ return inMatch(s,n); });
-  var w21=0,l21=0,w11=0,l11=0;
-  monthMatches.forEach(function(s) {
-    var result = getResult(s,n);
-    if (result === "D") return;
-    if ((s.gameType||"21")==="11") { if(result==="W") w11++; else l11++; }
-    else { if(result==="W") w21++; else l21++; }
-  });
-  var tot21 = w21+l21, tot11 = w11+l11;
-  if (tot21 < 3 || tot11 < 3) return null;
-  var r21 = (w21/tot21)*100, r11 = (w11/tot11)*100;
-  if (Math.abs(r21-r11) < 10) return null;
-  return { better: r21>r11 ? "21pt" : "11pt", worse: r21>r11 ? "11pt" : "21pt", betterRate: Math.max(r21,r11), worseRate: Math.min(r21,r11) };
 }
 
 /* ── Flair (trash titles / nemesis / prestige) — display only, never affects ranking ──
@@ -3583,42 +3514,8 @@ function showPlayerStats(name) {
     H("nemesis-section", "");
   }
 
-  var insightsHTML = "";
-  var partnerStreak = computePartnerStreakInsight(name);
-  var opponentStreak = computeOpponentStreakInsight(name);
-  var partnerWinRate = computePartnerWinRateInsight(name);
-  var gameTypeGap = computeGameTypeInsight(name);
-
   var isSelf = pinnedPlayer === name;
-  var streakLead = isSelf ? "You've" : name + " has";
-  var possessive = isSelf ? "Your" : name + "'s";
-
-  if (partnerStreak) {
-    var icon1 = partnerStreak.type === "W" ? "🔥" : "❄️";
-    var verb1 = partnerStreak.type === "W" ? "won" : "lost";
-    insightsHTML += '<div class="insight-row">'+icon1+' '+streakLead+' '+verb1+' the last '+partnerStreak.count+' alongside '+partnerStreak.partner+'</div>';
-  }
-  if (opponentStreak) {
-    var icon2 = opponentStreak.type === "W" ? "🔥" : "❄️";
-    var verb2 = opponentStreak.type === "W" ? "won" : "lost";
-    insightsHTML += '<div class="insight-row">'+icon2+' '+streakLead+' '+verb2+' the last '+opponentStreak.count+' against '+opponentStreak.opponent+'</div>';
-  }
-  if (partnerWinRate) {
-    var icon3 = partnerWinRate.diff > 0 ? "📈" : "📉";
-    var verb3 = partnerWinRate.diff > 0 ? "jumps" : "drops";
-    insightsHTML += '<div class="insight-row">'+icon3+' '+possessive+' win rate '+verb3+' with '+partnerWinRate.partner+'<div class="insight-sub">'+Math.round(partnerWinRate.overallRate)+'% overall → '+Math.round(partnerWinRate.partnerRate)+'% together ('+partnerWinRate.matches+' matches)</div></div>';
-  }
-  if (gameTypeGap) {
-    var gapLead = isSelf ? "You play better at " : name + " plays better at ";
-    insightsHTML += '<div class="insight-row">🎯 '+gapLead+gameTypeGap.better+' than '+gameTypeGap.worse+'<div class="insight-sub">'+Math.round(gameTypeGap.betterRate)+'% vs '+Math.round(gameTypeGap.worseRate)+'%</div></div>';
-  }
-
-  if (insightsHTML) {
-    var insightsHeading = (isSelf ? "Your " : name + "'s ") + getFlairPeriodLabel() + " Insights";
-    H("insights-section", '<div class="sec-hdr">'+insightsHeading+'</div><div class="insights-box">'+insightsHTML+'</div>');
-  } else {
-    H("insights-section", "");
-  }
+  H("insights-section", buildPlayerInsightsSectionHTML(name, playerMatches(name), getFlairPeriodLabel(), isSelf));
 
   var opps={};
   getSessionsForPeriod().forEach(function(s){var a=inT1(s,name),b=[s.t2p1,s.t2p2].indexOf(name)>-1;if(!a&&!b)return;var t=a?[s.t2p1,s.t2p2]:[s.t1p1,s.t1p2];t.forEach(function(p){if(p&&p!=="undefined"&&p!==name)opps[p]=true;});});
